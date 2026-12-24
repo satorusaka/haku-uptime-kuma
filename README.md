@@ -51,3 +51,5 @@ Tested with Uptime Kuma 2.5.13 and 3.0.0-beta.4. Version 2 sends its whole list 
 ## Release
 
 Bump `version` in `haku.config.ts` (and a widget's own version if it changed), run `npm run build`, `npm test` and `npm run verify`, commit, then publish a GitHub Release whose tag is `v<version>`.
+
+The icon is Uptime Kuma’s logo from [Dashboard Icons](https://github.com/homarr-labs/dashboard-icons) (Apache License 2.0), resized. It belongs to its owner, who has no part in this extension.
