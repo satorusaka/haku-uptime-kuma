@@ -19,7 +19,7 @@ const home = (version: 2 | 3): Kuma => ({
 })
 const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 
-async function start(t: TestContext, kuma: Kuma, settings: Record<string, string> = kuma.version === 2 ? account : { apiKey }) {
+async function start(t: TestContext, kuma: Kuma, settings: Record<string, string> = kuma.version === 2 ? account : { username: 'anything', password: apiKey }) {
   const server = await startKuma(kuma)
   const module = await startModule({ settings: { address: '192.168.1.20:3001', ...settings }, now, respond: server.respond, route: server.route })
   // Hands over what arrives, as Haku does all the time.
@@ -169,10 +169,9 @@ test('answers history for a chart, by the hour for a week', async t => {
 test('says what is wrong with the address or the sign-in', async t => {
   const wrong = async (kuma: Kuma, settings: Record<string, string>, pattern: RegExp) => rejects((await start(t, kuma, settings)).module.catalog(), pattern)
   await wrong(home(2), { username: 'haku', password: 'wrong' }, /didn’t accept this user name and password/)
-  await wrong(home(2), {}, /Enter a user name and password for Uptime Kuma 2, or an API key/)
-  await wrong(home(3), { apiKey: 'wrong' }, /didn’t accept this API key/)
-  await using elsewhere = await startModule({ settings: { address: '192.168.1.20', apiKey }, now, respond: () => new Response('<html>') })
+  await wrong(home(3), { username: 'anything', password: 'wrong' }, /didn’t accept this API key/)
+  await using elsewhere = await startModule({ settings: { address: '192.168.1.20', ...account }, now, respond: () => new Response('<html>') })
   await rejects(elsewhere.catalog(), /no Uptime Kuma at this address/)
-  await using moved = await startModule({ settings: { address: '192.168.1.20', apiKey }, now, respond: () => new Response(null, { status: 301, headers: { location: 'https://kuma.example.com/' } }) })
+  await using moved = await startModule({ settings: { address: '192.168.1.20', ...account }, now, respond: () => new Response(null, { status: 301, headers: { location: 'https://kuma.example.com/' } }) })
   await rejects(moved.catalog(), /Use https:\/\/kuma\.example\.com instead/)
 })

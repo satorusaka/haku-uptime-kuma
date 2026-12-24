@@ -1,10 +1,11 @@
 // Uptime Kuma's own protocol: Socket.IO, as text over a WebSocket or over plain requests. Version 2 signs in with a user
-// name and password, version 3 with an API key.
+// name and password, version 3 with an API key. Both arrive in the `password` setting: Haku asks only for required settings
+// when an integration is added, and a module can't look at a secret, so which it is follows from the version.
 import type { RuntimeConnectionEvent, RuntimeContext } from 'haku-sdk/runtime'
 import { reasonOf } from './reports.ts'
 import type { Change, Check, Known, Monitor } from './reports.ts'
 
-export type Settings = { address: string; username?: string }
+export type Settings = { address: string; username: string }
 export type Context = RuntimeContext<Settings>
 type Json = any
 
@@ -13,8 +14,12 @@ const path = '/socket.io/?EIO=4&transport='
 const keptChecks = 30
 
 export const server = (ctx: Context) => new URL(ctx.settings.address.includes('://') ? ctx.settings.address : `http://${ctx.settings.address}`).origin
-const headers = (ctx: Context): Record<string, string> => ctx.hasSecret('apiKey') ? { authorization: `Bearer ${ctx.secret('apiKey')}` } : {}
-const hasPassword = (ctx: Context) => Boolean(ctx.settings.username) && ctx.hasSecret('password')
+const headers = (ctx: Context, takesKey: boolean): Record<string, string> => takesKey ? { authorization: `Bearer ${ctx.secret('password')}` } : {}
+/** Only version 3 has a REST API, which asks for a key. Version 2 answers with its web page. */
+async function takesApiKey(ctx: Context) {
+  const answer = await ctx.fetch(`${server(ctx)}/api/monitors`)
+  return answer.status === 401 && (await answer.text()).startsWith('{"ok":false')
+}
 /** Haku puts the password in when it sends this. */
 const login = (ctx: Context) => `["login",{"username":${JSON.stringify(ctx.settings.username)},"password":"${ctx.secret('password')}","token":""}]`
 
@@ -24,9 +29,7 @@ function refusal({ msg, tokenRequired }: { msg?: string; tokenRequired?: boolean
   if (msg?.startsWith('Too frequently')) return 'Uptime Kuma is limiting sign-ins. Try again in a minute.'
   return 'Uptime Kuma refused the sign-in.'
 }
-const needsSignIn = (ctx: Context) => ctx.hasSecret('apiKey')
-  ? 'Uptime Kuma didn’t accept this API key. Check that API and MCP is on in its General settings. Version 2 needs a user name and password instead.'
-  : 'Enter a user name and password for Uptime Kuma 2, or an API key for version 3.'
+const keyRefused = 'Uptime Kuma 3 didn’t accept this API key. Check the key, and that API and MCP is on in its General settings.'
 
 export const time = (text: string) => Date.parse(/[TZ]/.test(text) ? text : `${text.replace(' ', 'T')}Z`)
 export const checkOf = (raw: Json): Check => ({ status: Number(raw.status), ping: typeof raw.ping === 'number' ? raw.ping : null, reason: Number(raw.status) === 1 ? '' : reasonOf(String(raw.msg ?? '')), at: time(raw.time) })
@@ -40,23 +43,25 @@ export const monitorsOf = (list: Json) => new Map(Object.entries(list).map(([id,
  */
 export async function readMonitors(ctx: Context) {
   const url = `${server(ctx)}${path}polling`
-  const hello = await ctx.fetch(url, { headers: headers(ctx) })
+  const takesKey = await takesApiKey(ctx)
+  const sent = headers(ctx, takesKey)
+  const hello = await ctx.fetch(url, { headers: sent })
   const location = hello.headers.location
   if (hello.status >= 300 && hello.status < 400 && location) throw new Error(`This address forwards to another. Use ${new URL(location, server(ctx)).origin} instead.`)
   const sid = /^0(\{.*\})$/s.exec(hello.ok ? await hello.text() : '')?.[1]
   if (!sid) throw new Error('There’s no Uptime Kuma at this address.')
   const session = `${url}&sid=${encodeURIComponent(JSON.parse(sid).sid)}`
-  const post = (body: string) => ctx.fetch(session, { method: 'POST', headers: { ...headers(ctx), 'content-type': 'text/plain;charset=UTF-8' }, body })
+  const post = (body: string) => ctx.fetch(session, { method: 'POST', headers: { ...sent, 'content-type': 'text/plain;charset=UTF-8' }, body })
   await post('40')
   let signingIn = false
   try {
     // Other news, such as a check that just ran, can come before the list.
     const until = ctx.now() + 10_000
     for (let polls = 0; polls < 100 && ctx.now() < until; polls++) {
-      const poll = ctx.fetch(session, { headers: headers(ctx) })
+      const poll = ctx.fetch(session, { headers: sent })
       const answer = await (signingIn ? Promise.race([poll, new Promise<undefined>(resolve => { setTimeout(resolve, 7000) })]) : poll)
       // Version 3 doesn't answer a sign-in with a password at all.
-      if (!answer) throw new Error('Uptime Kuma 3 needs an API key instead of a password.')
+      if (!answer) throw new Error('Uptime Kuma 3 needs an API key. Turn on API and MCP in its General settings, then add a key.')
       if (!answer.ok) throw new Error(signingIn ? 'Uptime Kuma couldn’t read the sign-in. A password with " or \\ in it doesn’t work yet.' : `Uptime Kuma answered ${answer.status}.`)
       for (const packet of (await answer.text()).split('\x1e')) {
         if (packet === '2') await post('3')
@@ -67,7 +72,7 @@ export async function readMonitors(ctx: Context) {
           const [name, value] = JSON.parse(packet.slice(2))
           if (name === 'monitorList') return monitorsOf(value)
           if (name === 'loginRequired') {
-            if (!hasPassword(ctx)) throw new Error(needsSignIn(ctx))
+            if (takesKey) throw new Error(keyRefused)
             signingIn = true
             await post(`420${login(ctx)}`)
           }
@@ -95,6 +100,7 @@ export function createFollower() {
   let sendsLatestOnly = false
   let latest = false
   let stats = false
+  let takesKey = false
   let next = 0
   let answers = new Map<number, (answer: Answer) => void>()
   let waiting: (() => void)[] = []
@@ -133,7 +139,7 @@ export function createFollower() {
     const [first] = args
     switch (name) {
       case 'loginRequired':
-        if (!hasPassword(ctx)) return void ctx.log('error', needsSignIn(ctx))
+        if (takesKey) return void ctx.log('error', keyRefused)
         answers.set(next, answer => {
           if (answer.ok) becomeReady(changed)
           else ctx.log('error', refusal(answer))
@@ -211,7 +217,8 @@ export function createFollower() {
     get sendsLatestOnly() { return sendsLatestOnly },
     async open(ctx: Context) {
       if (opened) return
-      await ctx.connections.open(connection, `${server(ctx).replace(/^http/, 'ws')}${path}websocket`, { headers: headers(ctx), skipLarge: true } as Parameters<Context['connections']['open']>[2])
+      takesKey = await takesApiKey(ctx)
+      await ctx.connections.open(connection, `${server(ctx).replace(/^http/, 'ws')}${path}websocket`, { headers: headers(ctx, takesKey), skipLarge: true } as Parameters<Context['connections']['open']>[2])
       opened = true
     },
     /** Keeps the list read over plain requests until the connection sends its own. */
@@ -250,7 +257,7 @@ export function createFollower() {
           }
         }
       }
-      // Without a password there is no sign-in to answer, so version 2 is ready once every service has sent its checks.
+      // With sign-in turned off there is no sign-in to answer, so version 2 is ready once every service has sent its checks.
       if (!ready && known.monitors.size && [...known.monitors.keys()].every(id => known.checks.has(id)) && known.uptime.size) becomeReady(changed)
       return changed
     },

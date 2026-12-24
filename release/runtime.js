@@ -387,8 +387,11 @@ var __module = (() => {
   var path = "/socket.io/?EIO=4&transport=";
   var keptChecks = 30;
   var server = (ctx) => new URL(ctx.settings.address.includes("://") ? ctx.settings.address : `http://${ctx.settings.address}`).origin;
-  var headers = (ctx) => ctx.hasSecret("apiKey") ? { authorization: `Bearer ${ctx.secret("apiKey")}` } : {};
-  var hasPassword = (ctx) => Boolean(ctx.settings.username) && ctx.hasSecret("password");
+  var headers = (ctx, takesKey) => takesKey ? { authorization: `Bearer ${ctx.secret("password")}` } : {};
+  async function takesApiKey(ctx) {
+    const answer = await ctx.fetch(`${server(ctx)}/api/monitors`);
+    return answer.status === 401 && (await answer.text()).startsWith('{"ok":false');
+  }
   var login = (ctx) => `["login",{"username":${JSON.stringify(ctx.settings.username)},"password":"${ctx.secret("password")}","token":""}]`;
   function refusal({ msg, tokenRequired }) {
     if (tokenRequired) return "This account uses two-factor sign-in, which Haku can\u2019t do. Use an account without it.";
@@ -396,7 +399,7 @@ var __module = (() => {
     if (msg?.startsWith("Too frequently")) return "Uptime Kuma is limiting sign-ins. Try again in a minute.";
     return "Uptime Kuma refused the sign-in.";
   }
-  var needsSignIn = (ctx) => ctx.hasSecret("apiKey") ? "Uptime Kuma didn\u2019t accept this API key. Check that API and MCP is on in its General settings. Version 2 needs a user name and password instead." : "Enter a user name and password for Uptime Kuma 2, or an API key for version 3.";
+  var keyRefused = "Uptime Kuma 3 didn\u2019t accept this API key. Check the key, and that API and MCP is on in its General settings.";
   var time2 = (text) => Date.parse(/[TZ]/.test(text) ? text : `${text.replace(" ", "T")}Z`);
   var checkOf = (raw) => ({ status: Number(raw.status), ping: typeof raw.ping === "number" ? raw.ping : null, reason: Number(raw.status) === 1 ? "" : reasonOf(String(raw.msg ?? "")), at: time2(raw.time) });
   var changeOf2 = (id, raw) => ({ id: String(id), status: Number(raw.status), reason: Number(raw.status) === 0 ? reasonOf(String(raw.msg ?? "")) : "", at: time2(raw.time) });
@@ -404,23 +407,25 @@ var __module = (() => {
   var monitorsOf = (list) => new Map(Object.entries(list).map(([id, raw]) => [id, monitorOf(id, raw)]));
   async function readMonitors(ctx) {
     const url = `${server(ctx)}${path}polling`;
-    const hello = await ctx.fetch(url, { headers: headers(ctx) });
+    const takesKey = await takesApiKey(ctx);
+    const sent2 = headers(ctx, takesKey);
+    const hello = await ctx.fetch(url, { headers: sent2 });
     const location = hello.headers.location;
     if (hello.status >= 300 && hello.status < 400 && location) throw new Error(`This address forwards to another. Use ${new URL(location, server(ctx)).origin} instead.`);
     const sid = /^0(\{.*\})$/s.exec(hello.ok ? await hello.text() : "")?.[1];
     if (!sid) throw new Error("There\u2019s no Uptime Kuma at this address.");
     const session = `${url}&sid=${encodeURIComponent(JSON.parse(sid).sid)}`;
-    const post = (body) => ctx.fetch(session, { method: "POST", headers: { ...headers(ctx), "content-type": "text/plain;charset=UTF-8" }, body });
+    const post = (body) => ctx.fetch(session, { method: "POST", headers: { ...sent2, "content-type": "text/plain;charset=UTF-8" }, body });
     await post("40");
     let signingIn = false;
     try {
       const until = ctx.now() + 1e4;
       for (let polls = 0; polls < 100 && ctx.now() < until; polls++) {
-        const poll = ctx.fetch(session, { headers: headers(ctx) });
+        const poll = ctx.fetch(session, { headers: sent2 });
         const answer = await (signingIn ? Promise.race([poll, new Promise((resolve) => {
           setTimeout(resolve, 7e3);
         })]) : poll);
-        if (!answer) throw new Error("Uptime Kuma 3 needs an API key instead of a password.");
+        if (!answer) throw new Error("Uptime Kuma 3 needs an API key. Turn on API and MCP in its General settings, then add a key.");
         if (!answer.ok) throw new Error(signingIn ? 'Uptime Kuma couldn\u2019t read the sign-in. A password with " or \\ in it doesn\u2019t work yet.' : `Uptime Kuma answered ${answer.status}.`);
         for (const packet of (await answer.text()).split("")) {
           if (packet === "2") await post("3");
@@ -431,7 +436,7 @@ var __module = (() => {
             const [name, value] = JSON.parse(packet.slice(2));
             if (name === "monitorList") return monitorsOf(value);
             if (name === "loginRequired") {
-              if (!hasPassword(ctx)) throw new Error(needsSignIn(ctx));
+              if (takesKey) throw new Error(keyRefused);
               signingIn = true;
               await post(`420${login(ctx)}`);
             }
@@ -457,6 +462,7 @@ var __module = (() => {
     let sendsLatestOnly = false;
     let latest = false;
     let stats = false;
+    let takesKey = false;
     let next = 0;
     let answers = /* @__PURE__ */ new Map();
     let waiting = [];
@@ -491,7 +497,7 @@ var __module = (() => {
       const [first] = args;
       switch (name) {
         case "loginRequired":
-          if (!hasPassword(ctx)) return void ctx.log("error", needsSignIn(ctx));
+          if (takesKey) return void ctx.log("error", keyRefused);
           answers.set(next, (answer) => {
             if (answer.ok) becomeReady(changed);
             else ctx.log("error", refusal(answer));
@@ -577,7 +583,8 @@ var __module = (() => {
       },
       async open(ctx) {
         if (opened) return;
-        await ctx.connections.open(connection, `${server(ctx).replace(/^http/, "ws")}${path}websocket`, { headers: headers(ctx), skipLarge: true });
+        takesKey = await takesApiKey(ctx);
+        await ctx.connections.open(connection, `${server(ctx).replace(/^http/, "ws")}${path}websocket`, { headers: headers(ctx, takesKey), skipLarge: true });
         opened = true;
       },
       /** Keeps the list read over plain requests until the connection sends its own. */

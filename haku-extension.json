@@ -5,7 +5,7 @@
   "description": "Which of your services are up, how they have been doing and what went wrong, from your own Uptime Kuma.",
   "icon": "monitor_heart",
   "repository": "satorusaka/haku-uptime-kuma",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "compatibility": {
     "serverMajor": 1,
     "haku": "0.2.0"
@@ -52,27 +52,21 @@
       },
       {
         "key": "username",
-        "label": "User name (version 2)",
-        "required": false
+        "label": "User name",
+        "help": "Version 3 has no use for it: enter anything."
       },
       {
         "key": "password",
-        "label": "Password (version 2)",
-        "secret": true,
-        "required": false
-      },
-      {
-        "key": "apiKey",
-        "label": "API key (version 3)",
-        "secret": true,
-        "required": false
+        "label": "Password or API key",
+        "help": "Your password for version 2, an API key for version 3.",
+        "secret": true
       }
     ]
   },
   "runtime": {
     "module": {
       "path": "release/runtime.js",
-      "sha256": "36863ca901bbc1aa6b5b312055b36e4dc86b78f3e38a443cbada88cd6b2856bf"
+      "sha256": "3b69c841aeeddc0938c91ad791b9cb0c73c1dffedf13b365f70caa5188348399"
     },
     "refreshSeconds": 60,
     "live": "used",
@@ -90,9 +84,6 @@
     ],
     "sendTo": {
       "password": [
-        "local:address"
-      ],
-      "apiKey": [
         "local:address"
       ]
     },

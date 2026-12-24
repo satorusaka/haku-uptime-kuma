@@ -82,6 +82,7 @@ export async function startKuma(kuma: Kuma) {
   let packets: string[] = []
   let signedIn = false
   const respond = async ({ url, method, headers, body = '' }: ModuleRequest) => {
+    if (url.pathname === '/api/monitors') return kuma.version === 3 ? new Response('{"ok":false,"msg":"Missing API key"}', { status: 401 }) : new Response('<html>')
     if (url.pathname !== '/socket.io/') return new Response('Not here', { status: 404 })
     if (method === 'GET' && !url.searchParams.has('sid')) {
       packets = []
