@@ -12,7 +12,7 @@ export default defineExtension({
   icon: 'monitor_heart',
   iconFile: 'icon.png',
   repository: 'satorusaka/haku-uptime-kuma',
-  version: '1.0.2',
+  version: '1.0.3',
   haku: '0.2.0',
   widgets: [heartbeats, headline, serviceWidget, incidentsWidget],
   capabilities: [overview, service, incidents],
