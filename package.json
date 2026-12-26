@@ -16,7 +16,7 @@
   "devDependencies": {
     "@types/node": "22.20.1",
     "@types/ws": "8.18.1",
-    "haku-sdk": "0.2.2",
+    "haku-sdk": "0.6.0",
     "typescript": "5.9.3",
     "ws": "8.18.3"
   }

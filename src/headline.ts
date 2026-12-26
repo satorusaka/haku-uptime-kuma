@@ -19,7 +19,7 @@ const detail = [
 ]
 const centred = (axis: 'horizontal' | 'vertical', justify: 'center' | 'start', gap: number, ...nodes: Parameters<typeof lines>[1][]) => stack({ axis, align: 'center', justify, gap, fill: true }, ...nodes)
 
-const base = widget('satorusaka.kuma.headline', '1.0.0', 'Services headline', [kuma], {
+const base = widget('satorusaka.kuma.headline', '1.0.1', 'Services headline', [kuma], {
   '1x1': centred('vertical', 'center', 0, ...mark(30)),
   '2x1': centred('horizontal', 'start', 9, ...mark(26), lines(0, words(f('short'), 14, 'medium'), count(totals, 11))),
   '2x2': spread(4, row(0, ...mark(34)), lines(5, words(f('words'), 16, 'medium', 2),

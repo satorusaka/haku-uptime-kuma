@@ -1,5 +1,5 @@
 // What the four widgets share: their colours and the small pieces they are made of.
-import { add, circle, compare, div, fitList, frame, group, level, line as stroke, max, modify, mul, padding, paint, rect, scene, sceneSize, select, stack, sub, text, value, when } from 'haku-sdk/widgets'
+import { add, circle, compare, div, fitList, frame, group, joined, level, line as stroke, max, modify, mul, padding, paint, rect, scene, sceneSize, select, stack, sub, text, value, when } from 'haku-sdk/widgets'
 import type { WidgetNode, WidgetPredicate, WidgetRef } from 'haku-sdk/widgets'
 import { bars, listChecks, runKinds, serviceChecks } from './capabilities.ts'
 
@@ -33,7 +33,7 @@ const typed = (size: number, weight: Weight = 'regular') => ({ typography: { siz
 export const number = (field: WidgetRef, size: number, weight: Weight = 'regular', level: 'primary' | 'secondary' = 'primary') => value(field, { digits: 0, level, ...typed(size, weight) })
 export const milliseconds = (field: WidgetRef, size: number) => value(field, { unit: 'ms', unitStyle: 'compact', digits: 0, fallback: '—', ...typed(size, 'thin') })
 /** How long ago, counting on by itself: "12 min". */
-export const ago = (field: WidgetRef, size: number, weight: Weight = 'regular', level: 'primary' | 'secondary' = 'secondary') => value(field, { format: 'elapsed', fallback: '', level, ...typed(size, weight) })
+export const ago = (field: WidgetRef, size: number, weight: Weight = 'regular', level: 'primary' | 'secondary' = 'secondary') => value(field, { format: 'duration', direction: 'since', style: 'largest', fallback: '', level, ...typed(size, weight) })
 
 /** The same piece in the colour of a state. A service that is up keeps plain ink. */
 export const toned = (state: WidgetRef, piece: () => WidgetNode, calm: (node: WidgetNode) => WidgetNode = node => level(node, 'secondary')) =>
@@ -50,7 +50,7 @@ export const summary = (from: { up: WidgetRef; total: WidgetRef }, calm: WidgetP
 
 /** A list that slowly scrolls by itself when it is longer than its tile. */
 export const scrolling = (source: WidgetRef, options: { limit: number; air: number; empty: string; noun: { one: string; other: string }; pin?: string; row: (item: Item) => WidgetNode }) => fitList(source, {
-  limit: options.limit, overflow: 'scroll', key: item => item.id!, empty: level(words(options.empty, 13), 'tertiary'), remainderNoun: options.noun,
+  limit: options.limit, overflow: 'scroll', key: item => item.id!, empty: level(words(options.empty, 13), 'tertiary'), remainder: more(options.noun.one, options.noun.other),
   ...(options.pin ? { pin: (item: Item) => [is(item[options.pin!]!, true)] } : {}),
   row: item => modify(options.row(item), padding({ horizontal: 0, vertical: options.air })),
 })
@@ -81,4 +81,11 @@ export function serviceBars(of: { down: WidgetRef; slow: WidgetRef; all: WidgetR
   const trouble = add(of.down, of.slow)
   return modify(scene('fill', Array.from({ length: bars }, (_, slot) => ([['bad', 0, of.down], ['warn', of.down, trouble], ['good', trouble, of.all]] as const).map(([ink, from, to]) =>
     group([rect(mul(pitch, slot), 0, sub(pitch, 2), height, ink, 1.5)], { opacity: shown(slot, from, to) }))).flat(), { equivalent: 'Services' }), frame({ width: 'fill', height }))
+}
+
+/** "2 more services": the line for the rows that don't fit. Haku can't always tell how many. */
+export const more = (one: string, other: string) => ({ text: words, count }: Readonly<Record<'text' | 'count', WidgetRef>>) => {
+  const line = (noun?: string) => text(noun ? joined(' ', words, noun) : words, 'label', { size: 11, leading: 'tight', numerals: 'proportional' })
+  return stack({ axis: 'horizontal', align: 'center', justify: 'start', gap: 0 },
+    when(line(one), { field: count, equals: 1 }), when(line(other), { field: count, above: 1 }), when(line(), { field: count, present: false }))
 }
