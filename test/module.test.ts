@@ -175,3 +175,14 @@ test('says what is wrong with the address or the sign-in', async t => {
   await using moved = await startModule({ settings: { address: '192.168.1.20', ...account }, now, respond: () => new Response(null, { status: 301, headers: { location: 'https://kuma.example.com/' } }) })
   await rejects(moved.catalog(), /Use https:\/\/kuma\.example\.com instead/)
 })
+
+test('the Test button names Uptime Kuma, and sends nothing of the Owner’s', async () => {
+  const answering = (answer: () => Response) => startModule({ settings: { address: '192.168.1.20:3001', ...account }, now, respond: ({ url }) => url.pathname === '/api/entry-page' ? answer() : new Response('', { status: 404 }) })
+  await using module = await answering(() => Response.json({ type: 'entryPage', entryPage: 'dashboard' }))
+  assert.equal(await module.identify('address'), 'Uptime Kuma')
+  assert.ok(module.requests.length === 1 && module.requests.every(({ method, headers }) => method === 'GET' && !headers.authorization && !headers['x-api-key'] && !headers['x-emby-token'] && !headers['x-plex-token']))
+  await using other = await answering(() => new Response('<html>'))
+  await rejects(other.identify('address'), /no .+ at this address/)
+  await using wrong = await answering(() => Response.json({ type: 'setup-database' }))
+  await rejects(wrong.identify('address'), /Finish setting up Uptime Kuma first/)
+})

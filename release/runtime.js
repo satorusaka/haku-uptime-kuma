@@ -23,6 +23,7 @@ var __module = (() => {
     catalog: () => catalog,
     follow: () => follow,
     history: () => history,
+    identify: () => identify,
     message: () => message,
     refresh: () => refresh
   });
@@ -747,7 +748,12 @@ var __module = (() => {
       { key, capability: "sensor.number.v1", value: sensors?.number ?? null }
     ];
   }
-  var { catalog, follow, refresh, message, history } = defineRuntimeModule({
+  var { identify, catalog, follow, refresh, message, history } = defineRuntimeModule({
+    async identify(ctx) {
+      const { type } = await (await ctx.fetch(`${server(ctx)}/api/entry-page`)).json();
+      if (type === "setup-database") throw new Error("Finish setting up Uptime Kuma first.");
+      return type === "entryPage" || type === "statusPageMatchedDomain" ? "Uptime Kuma" : null;
+    },
     async catalog(ctx) {
       if (!kuma.ready || !kuma.listed) kuma.setMonitors(await readMonitors(ctx));
       await kuma.open(ctx);

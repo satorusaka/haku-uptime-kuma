@@ -1,7 +1,7 @@
 import { defineRuntimeModule } from 'haku-sdk/runtime'
 import type { RuntimeReport, RuntimeResource } from 'haku-sdk/runtime'
 import { incidents as incidentsCapability, overview as overviewCapability, rows, service as serviceCapability } from './capabilities.ts'
-import { changeOf, checkOf, createFollower, readMonitors } from './kuma.ts'
+import { changeOf, checkOf, createFollower, readMonitors, server } from './kuma.ts'
 import type { Context, Settings } from './kuma.ts'
 import { chartPoints, incidentsReport, lastCheck, overviewReport, sensorReports, serviceReport, servicesIn, stateOf, stepped } from './reports.ts'
 import type { Change, RawPoint } from './reports.ts'
@@ -134,7 +134,13 @@ function reportsFor(ctx: Context, key: string): RuntimeReport[] {
   ]
 }
 
-export const { catalog, follow, refresh, message, history } = defineRuntimeModule<Settings>({
+export const { identify, catalog, follow, refresh, message, history } = defineRuntimeModule<Settings>({
+  async identify(ctx) {
+    const { type } = await (await ctx.fetch(`${server(ctx)}/api/entry-page`)).json<{ type?: string }>()
+    if (type === 'setup-database') throw new Error('Finish setting up Uptime Kuma first.')
+    return type === 'entryPage' || type === 'statusPageMatchedDomain' ? 'Uptime Kuma' : null
+  },
+
   async catalog(ctx) {
     if (!kuma.ready || !kuma.listed) kuma.setMonitors(await readMonitors(ctx))
     await kuma.open(ctx)
