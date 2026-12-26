@@ -24,7 +24,7 @@ const list = (air: number) => fitList(f('items'), {
   row: item => modify(line(item), padding({ horizontal: 0, vertical: air })),
 })
 
-const base = widget('satorusaka.kuma.incidents', '1.0.1', 'Incidents', [kuma], {
+const base = widget('satorusaka.kuma.incidents', '1.0.2', 'Incidents', [kuma], {
   '4x2': column(6, head, list(0.5)),
   '4x3..4x4': column(8, head, list(2.5)),
 }, {}, palette)

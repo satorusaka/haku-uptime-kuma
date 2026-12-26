@@ -5,12 +5,12 @@
   "description": "Which of your services are up, how they have been doing and what went wrong, from your own Uptime Kuma.",
   "icon": "monitor_heart",
   "repository": "satorusaka/haku-uptime-kuma",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "compatibility": {
     "serverMajor": 1,
     "haku": "0.2.0"
   },
-  "sdk": "0.2.2",
+  "sdk": "0.6.0",
   "iconFile": {
     "path": "release/icon.png",
     "sha256": "9fbd00b0cbf76c26c56bfb849914098797792f2ead2515f3085eb0c3d60a88e4"
@@ -18,19 +18,19 @@
   "widgets": [
     {
       "path": "release/satorusaka.kuma.headline.widget.json",
-      "sha256": "a93f6a82568e85a5c0a6522def287099daadebc7c239ebfb0dfa1e973612be72"
+      "sha256": "43d9f2a4870b7c5c0c5f293052f8286d0571e785983b34a075c8297b57d7c4ef"
     },
     {
       "path": "release/satorusaka.kuma.heartbeats.widget.json",
-      "sha256": "080e8ae1743b8f3ecac801739187f675bac763bb6fce8cba22d527049602f006"
+      "sha256": "ae7167dfe3a63dcaa33f5a9cc814b50ed63de8c35fbb0cdc75d382837d58826e"
     },
     {
       "path": "release/satorusaka.kuma.incidents.widget.json",
-      "sha256": "8dec3a3b069b2365c8636f3ab9560314051ab8a7acc11276ea50ce72f1a6d2d0"
+      "sha256": "dc96dc7a579044ce232dd5d8c85d35ae562f640f075ed6a3f348ba9eb7a26160"
     },
     {
       "path": "release/satorusaka.kuma.service.widget.json",
-      "sha256": "7a4a0107cd8674ccf45d0e837d1d65c78c704bfcbded37f3d6668307a2863153"
+      "sha256": "1af147161c4a1e951c44eb9dc72c11d672dd9f809a258d46660b4b082414ccd9"
     }
   ],
   "capabilities": [

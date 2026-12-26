@@ -16,7 +16,7 @@ const share = (label: string, field: string) => row(4, quiet(label, 12), words(f
 const day = chart({ sources: { pings: f('pings') }, summary: 'extrema', scales: { x: itemsTime(), y: fit(undefined, { padding: 'auto' }) }, paints: { wash: verticalFade('good', { light: .25, dark: .3 }, 0) } } as never,
   plot.area('pings', 'at', 'value', { paint: 'wash', baseline: 'plotMin', gaps: 'break', curve: 'monotone' } as never), plot.line('pings', 'at', 'value', { paint: 'good', gaps: 'break', curve: 'monotone', endDot: true } as never))
 
-const base = widget('satorusaka.kuma.service', '1.0.0', 'One service', [service], {
+const base = widget('satorusaka.kuma.service', '1.0.1', 'One service', [service], {
   '2x1': spread(4, apart(6, title(13), since(11)), bars(20)),
   '2x2': spread(4, title(13), when(milliseconds(f('ping'), 34), up), when(baseline(6, ...says(22), since(12)), away), modify(day, bleed('horizontal'), bleed('bottom'))),
   '4x2': spread(6, apart(8, title(14), row(12, share('24 h', 'day'), share('30 days', 'month'))),
