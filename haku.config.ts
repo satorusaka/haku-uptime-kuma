@@ -1,5 +1,6 @@
 import { defineExtension } from 'haku-sdk/extension'
 import { incidents, overview, service } from './src/capabilities.ts'
+import { complications } from './src/complications.ts'
 import headline from './src/headline.ts'
 import heartbeats from './src/heartbeats.ts'
 import incidentsWidget from './src/incidents.ts'
@@ -12,9 +13,10 @@ export default defineExtension({
   icon: 'monitor_heart',
   iconFile: 'icon.png',
   repository: 'satorusaka/haku-uptime-kuma',
-  version: '1.0.5',
-  haku: '0.2.0',
+  version: '1.1.0',
+  haku: '0.3.0',
   widgets: [heartbeats, headline, serviceWidget, incidentsWidget],
+  complications,
   capabilities: [overview, service, incidents],
   settings: [
     { key: 'address', label: 'Uptime Kuma address', type: 'address' },
