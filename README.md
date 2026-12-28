@@ -11,6 +11,8 @@ A Haku extension that shows which of your services are up, how they have been do
 
 Each service is also a sensor in Haku, with its state and its response time, so the chart and sensor widgets can show it. The widgets only show; they can't pause or change anything.
 
+Full pages can show whether all services are up, or what is down.
+
 ## Set it up
 
 1. In Studio, install the extension from `satorusaka/haku-uptime-kuma` and add the integration with Uptime Kuma's address, a user name and a password.
@@ -44,6 +46,7 @@ Needs Node 24. `npm install` brings [haku-sdk](https://github.com/satorusaka/Hak
 | `src/reports.ts` | What Uptime Kuma knows, as the widgets' reports |
 | `src/capabilities.ts` | The shape of those reports |
 | `src/heartbeats.ts`, `src/headline.ts`, `src/service.ts`, `src/incidents.ts` | The widgets; `src/parts.ts` holds what they share and `src/samples.ts` their made-up data |
+| `src/complications.ts` | The small readings for full pages |
 | `release/`, `haku-extension.json` | What Haku installs. Generated: run `npm run build` |
 
 Tested with Uptime Kuma 2.5.13 and 3.0.0-beta.4. Version 2 sends its whole list of services when something is edited, about 2.7 KB for each. With more than about 95 services that is over Haku's limit for one message, and needs a Haku with `skipLarge` ([HAK-630](https://linear.app/haku-displays/issue/HAK-630)).
