@@ -4,10 +4,10 @@ A Haku extension that shows which of your services are up, how they have been do
 
 ![The widgets](docs/widgets-dark.png)
 
-- **Heartbeats** (2×2, 4×2, 4×3, 4×4): every service with its last 20 checks and its uptime over 24 hours. Services that are down or retrying stay on top. The rest scrolls by itself when it is too long.
+- **Heartbeats** (2×2 to 2×8, 4×2 to 4×8): every service with its last 20 checks and its uptime over 24 hours. Services that are down or retrying stay on top. The rest scrolls by itself when it is too long.
 - **Services headline** (1×1, 2×1, 2×2, 4×2): one line that says all is up, or what is down, why and since when.
 - **One service** (2×1, 2×2, 4×2): one service's response time over a day, its last 30 checks, and its uptime.
-- **Incidents** (4×2, 4×3, 4×4): the latest times a service went down, for how long and why, as many as fit.
+- **Incidents** (4×2 to 4×8): the latest times a service went down, for how long and why, as many as fit.
 
 Each service is also a sensor in Haku, with its state and its response time, so the chart and sensor widgets can show it. The widgets only show; they can't pause or change anything.
 

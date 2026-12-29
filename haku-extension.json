@@ -5,7 +5,7 @@
   "description": "Which of your services are up, how they have been doing and what went wrong, from your own Uptime Kuma.",
   "icon": "monitor_heart",
   "repository": "satorusaka/haku-uptime-kuma",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "compatibility": {
     "serverMajor": 1,
     "haku": "0.3.0"
@@ -22,11 +22,11 @@
     },
     {
       "path": "release/satorusaka.kuma.heartbeats.widget.json",
-      "sha256": "ae7167dfe3a63dcaa33f5a9cc814b50ed63de8c35fbb0cdc75d382837d58826e"
+      "sha256": "fc36a2d1573ae5e47622cce45f44163f32139a7fcc92bef06920d6c08deca6a4"
     },
     {
       "path": "release/satorusaka.kuma.incidents.widget.json",
-      "sha256": "dc96dc7a579044ce232dd5d8c85d35ae562f640f075ed6a3f348ba9eb7a26160"
+      "sha256": "568d26ca80f9f8cf775a8657d5b05e820a036df9069e624c2e0765e30b7d0bec"
     },
     {
       "path": "release/satorusaka.kuma.service.widget.json",
