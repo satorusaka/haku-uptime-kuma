@@ -388,10 +388,14 @@ var __module = (() => {
   var path = "/socket.io/?EIO=4&transport=";
   var keptChecks = 30;
   var server = (ctx) => new URL(ctx.settings.address.includes("://") ? ctx.settings.address : `http://${ctx.settings.address}`).origin;
-  var headers = (ctx, takesKey) => takesKey ? { authorization: `Bearer ${ctx.secret("password")}` } : {};
+  var headers = (ctx, takesKey) => takesKey ? { authorization: `Bearer ${ctx.secret(ctx.settings.version ? "key" : "password")}` } : {};
   async function takesApiKey(ctx) {
     const answer = await ctx.fetch(`${server(ctx)}/api/monitors`);
-    return answer.status === 401 && (await answer.text()).startsWith('{"ok":false');
+    const takesKey = answer.status === 401 && (await answer.text()).startsWith('{"ok":false');
+    const { version } = ctx.settings;
+    if (version === "2" && takesKey) throw new Error("This is Uptime Kuma 3. Choose version 3, which signs in with an API key.");
+    if (version === "3" && !takesKey) throw new Error("Uptime Kuma didn\u2019t ask for an API key. Turn on API and MCP in its General settings, or choose version 2.");
+    return takesKey;
   }
   var login = (ctx) => `["login",{"username":${JSON.stringify(ctx.settings.username)},"password":"${ctx.secret("password")}","token":""}]`;
   function refusal({ msg, tokenRequired }) {

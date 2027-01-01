@@ -7,15 +7,16 @@ const { widgets, complications, connection, runtime } = JSON.parse(await readFil
 
 test('the release has four widgets, and asks for everything it needs when it is added', () => {
   assert.deepEqual(widgets.map(({ path }: { path: string }) => path).sort(), ['headline', 'heartbeats', 'incidents', 'service'].map(name => `release/satorusaka.kuma.${name}.widget.json`))
-  // Studio asks only for required settings when an integration is added, and the module can't start without these.
-  assert.deepEqual(connection.settings.map(({ key, secret = false, required = true }: { key: string; secret?: boolean; required?: boolean }) => [key, secret, required]),
-    [['address', false, true], ['username', false, true], ['password', true, true]])
+  // Studio asks only for required settings when an integration is added, and only for those of the chosen version.
+  type Setting = { key: string; secret?: boolean; required?: boolean; visibleWhen?: { key: string; equals: string } }
+  assert.deepEqual(connection.settings.map(({ key, secret = false, required = true, visibleWhen }: Setting) => [key, secret, required, visibleWhen?.equals]),
+    [['address', false, true, undefined], ['version', false, true, undefined], ['username', false, true, '2'], ['password', true, true, '2'], ['key', true, true, '3']])
 })
 
 test('the module reaches only Uptime Kuma, which alone gets the secrets, and changes nothing', () => {
   assert.deepEqual(runtime.network ?? [], [])
   assert.deepEqual(runtime.local.map(({ setting }: { setting: string }) => setting), ['address'])
-  assert.deepEqual(runtime.sendTo, { password: ['local:address'] })
+  assert.deepEqual(runtime.sendTo, { password: ['local:address'], key: ['local:address'] })
   assert.ok(!runtime.actions)
 })
 
