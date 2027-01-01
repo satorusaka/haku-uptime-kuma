@@ -1,11 +1,11 @@
 // Uptime Kuma's own protocol: Socket.IO, as text over a WebSocket or over plain requests. Version 2 signs in with a user
-// name and password, version 3 with an API key. Both arrive in the `password` setting: Haku asks only for required settings
-// when an integration is added, and a module can't look at a secret, so which it is follows from the version.
+// name and password, version 3 with an API key. An integration added before 1.3.0 has no version, and either of them in
+// `password`.
 import type { RuntimeConnectionEvent, RuntimeContext } from 'haku-sdk/runtime'
 import { reasonOf } from './reports.ts'
 import type { Change, Check, Known, Monitor } from './reports.ts'
 
-export type Settings = { address: string; username: string }
+export type Settings = { address: string; version: '2' | '3' | null; username: string | null }
 export type Context = RuntimeContext<Settings>
 type Json = any
 
@@ -14,11 +14,15 @@ const path = '/socket.io/?EIO=4&transport='
 const keptChecks = 30
 
 export const server = (ctx: Context) => new URL(ctx.settings.address.includes('://') ? ctx.settings.address : `http://${ctx.settings.address}`).origin
-const headers = (ctx: Context, takesKey: boolean): Record<string, string> => takesKey ? { authorization: `Bearer ${ctx.secret('password')}` } : {}
+const headers = (ctx: Context, takesKey: boolean): Record<string, string> => takesKey ? { authorization: `Bearer ${ctx.secret(ctx.settings.version ? 'key' : 'password')}` } : {}
 /** Only version 3 has a REST API, which asks for a key. Version 2 answers with its web page. */
 async function takesApiKey(ctx: Context) {
   const answer = await ctx.fetch(`${server(ctx)}/api/monitors`)
-  return answer.status === 401 && (await answer.text()).startsWith('{"ok":false')
+  const takesKey = answer.status === 401 && (await answer.text()).startsWith('{"ok":false')
+  const { version } = ctx.settings
+  if (version === '2' && takesKey) throw new Error('This is Uptime Kuma 3. Choose version 3, which signs in with an API key.')
+  if (version === '3' && !takesKey) throw new Error('Uptime Kuma didn’t ask for an API key. Turn on API and MCP in its General settings, or choose version 2.')
+  return takesKey
 }
 /** Haku puts the password in when it sends this. */
 const login = (ctx: Context) => `["login",{"username":${JSON.stringify(ctx.settings.username)},"password":"${ctx.secret('password')}","token":""}]`

@@ -15,10 +15,10 @@ Full pages can show whether all services are up, or what is down.
 
 ## Set it up
 
-1. In Studio, install the extension from `satorusaka/haku-uptime-kuma` and add the integration with Uptime Kuma's address, a user name and a password.
-2. Sign in the way your version does:
+1. In Studio, install the extension from `satorusaka/haku-uptime-kuma` and add the integration with Uptime Kuma's address.
+2. Choose your version and sign in the way it does:
    - **Version 2**: your user name and password. Uptime Kuma 2 has no keys for this. An account with two-factor sign-in doesn't work, and neither does a password with `"` or `\` in it.
-   - **Version 3** (beta): an API key. Turn on **API and MCP** in Uptime Kuma's General settings, then add a key. Enter it as the password; the user name can be anything.
+   - **Version 3** (beta): an API key. Turn on **API and MCP** in Uptime Kuma's General settings, then add a key.
 
 The extension connects only to that address, which is also the only place the password or key goes. It only reads. Never commit either to this repository.
 
@@ -33,7 +33,7 @@ Needs Node 24. `npm install` brings [haku-sdk](https://github.com/satorusaka/Hak
 | Command | What |
 | --- | --- |
 | `npm run preview` | The widgets with made-up data, at http://127.0.0.1:5181, following your edits |
-| `npm run dev -- --settings settings.json` | The module in Haku's sandbox against your own Uptime Kuma. Git ignores `settings.json`: `{ "address": "192.168.1.20:3001", "username": "…", "password": "…" }` with a version 3 API key as the password |
+| `npm run dev -- --settings settings.json` | The module in Haku's sandbox against your own Uptime Kuma. Git ignores `settings.json`: `{ "address": "<server-ip>:3001", "version": "2", "username": "…", "password": "…" }`, or `"version": "3"` with a `key` |
 | `npm run build` | Rebuilds `release/` and `haku-extension.json` |
 | `npm test` | The module in Haku's sandbox against a made-up Uptime Kuma, as version 2 and version 3 |
 | `npm run verify` | Checks the release matches the source, Haku accepts it and every widget fits. Needs Chrome or Chromium |

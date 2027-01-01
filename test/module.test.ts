@@ -3,8 +3,11 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { TestContext } from 'node:test'
 import { ModuleError, startModule } from 'haku-sdk/testing'
+import type { ModuleRequest } from 'haku-sdk/testing'
 import { account, apiKey, beat, monitor, now, startKuma } from './kuma.ts'
 import type { Kuma } from './kuma.ts'
+import { readMonitors } from '../src/kuma.ts'
+import type { Context } from '../src/kuma.ts'
 
 const monitors = () => [monitor(1, 'Media', { type: 'group' }), monitor(2, 'Plex', { parent: 1 }), monitor(3, 'Immich', { parent: 1 }), monitor(4, 'Website', { weight: 3000 }), monitor(5, 'Old NAS', { active: false })]
 const up = (count: number) => Array.from({ length: count }, (_, n) => beat(1, count - n))
@@ -19,9 +22,10 @@ const home = (version: 2 | 3): Kuma => ({
 })
 const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 
-async function start(t: TestContext, kuma: Kuma, settings: Record<string, string> = kuma.version === 2 ? account : { username: 'anything', password: apiKey }) {
+async function start(t: TestContext, kuma: Kuma, settings: Record<string, string> = kuma.version === 2 ? { version: '2', ...account } : { version: '3', key: apiKey }) {
   const server = await startKuma(kuma)
   const module = await startModule({ settings: { address: '192.168.1.20:3001', ...settings }, now, respond: server.respond, route: server.route })
+    .catch(async error => { await server.stop(); throw error })
   // Hands over what arrives, as Haku does all the time.
   let listening = false
   let stopped = false
@@ -168,16 +172,34 @@ test('answers history for a chart, by the hour for a week', async t => {
 
 test('says what is wrong with the address or the sign-in', async t => {
   const wrong = async (kuma: Kuma, settings: Record<string, string>, pattern: RegExp) => rejects((await start(t, kuma, settings)).module.catalog(), pattern)
-  await wrong(home(2), { username: 'haku', password: 'wrong' }, /didn’t accept this user name and password/)
-  await wrong(home(3), { username: 'anything', password: 'wrong' }, /didn’t accept this API key/)
-  await using elsewhere = await startModule({ settings: { address: '192.168.1.20', ...account }, now, respond: () => new Response('<html>') })
+  await wrong(home(2), { version: '2', username: 'haku', password: 'wrong' }, /didn’t accept this user name and password/)
+  await wrong(home(3), { version: '3', key: 'wrong' }, /didn’t accept this API key/)
+  await wrong(home(2), { version: '3', key: apiKey }, /didn’t ask for an API key.* or choose version 2/)
+  await wrong(home(3), { version: '2', ...account }, /This is Uptime Kuma 3. Choose version 3/)
+  await using elsewhere = await startModule({ settings: { address: '192.168.1.20', version: '2', ...account }, now, respond: () => new Response('<html>') })
   await rejects(elsewhere.catalog(), /no Uptime Kuma at this address/)
-  await using moved = await startModule({ settings: { address: '192.168.1.20', ...account }, now, respond: () => new Response(null, { status: 301, headers: { location: 'https://kuma.example.com/' } }) })
+  await using moved = await startModule({ settings: { address: '192.168.1.20', version: '2', ...account }, now, respond: () => new Response(null, { status: 301, headers: { location: 'https://kuma.example.com/' } }) })
   await rejects(moved.catalog(), /Use https:\/\/kuma\.example\.com instead/)
 })
 
+test('an integration added before there was a version to choose keeps working', async t => {
+  // Haku runs it with the settings it has, and the test runner asks for every required one, so this reads the services itself.
+  for (const [version, { username, password }] of [[2, account], [3, { username: 'anything', password: apiKey }]] as const) {
+    const server = await startKuma(home(version))
+    t.after(server.stop)
+    const ctx = {
+      settings: { address: '192.168.1.20:3001', version: null, username }, now: Date.now, secret: (key: string) => key === 'password' ? password : '',
+      fetch: async (url: string, { method = 'GET', headers = {}, body }: { method?: string; headers?: Record<string, string>; body?: string } = {}) => {
+        const answer = await server.respond({ url: new URL(url), method, headers, body } as ModuleRequest)
+        return { status: answer.status, ok: answer.ok, headers: { location: answer.headers.get('location') }, text: () => answer.text() }
+      },
+    } as unknown as Context
+    assert.equal((await readMonitors(ctx)).size, 5)
+  }
+})
+
 test('the Test button names Uptime Kuma, and sends nothing of the Owner’s', async () => {
-  const answering = (answer: () => Response) => startModule({ settings: { address: '192.168.1.20:3001', ...account }, now, respond: ({ url }) => url.pathname === '/api/entry-page' ? answer() : new Response('', { status: 404 }) })
+  const answering = (answer: () => Response) => startModule({ settings: { address: '192.168.1.20:3001', version: '2', ...account }, now, respond: ({ url }) => url.pathname === '/api/entry-page' ? answer() : new Response('', { status: 404 }) })
   await using module = await answering(() => Response.json({ type: 'entryPage', entryPage: 'dashboard' }))
   assert.equal(await module.identify('address'), 'Uptime Kuma')
   assert.ok(module.requests.length === 1 && module.requests.every(({ method, headers }) => method === 'GET' && !headers.authorization && !headers['x-api-key'] && !headers['x-emby-token'] && !headers['x-plex-token']))
