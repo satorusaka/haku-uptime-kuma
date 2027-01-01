@@ -25,6 +25,7 @@ const wait = (ms: number) => new Promise(resolve => { setTimeout(resolve, ms) })
 async function start(t: TestContext, kuma: Kuma, settings: Record<string, string> = kuma.version === 2 ? { version: '2', ...account } : { version: '3', key: apiKey }) {
   const server = await startKuma(kuma)
   const module = await startModule({ settings: { address: '192.168.1.20:3001', ...settings }, now, respond: server.respond, route: server.route })
+    .catch(async error => { await server.stop(); throw error })
   // Hands over what arrives, as Haku does all the time.
   let listening = false
   let stopped = false
